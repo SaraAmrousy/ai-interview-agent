@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>إيان | Iyan — AI Interview Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --accent: #6c63ff;
+      --accent-dim: #4a43cc;
+      --accent-glow: rgba(108, 99, 255, 0.35);
+      --bg: #0d0d14;
+      --surface: #13131f;
+      --surface2: #1a1a2e;
+      --surface3: #22223a;
+      --text: #e8e8f0;
+      --text-dim: #8888aa;
+      --border: #2a2a44;
+      --success: #4ade80;
+      --error: #f87171;
+      --warning: #fbbf24;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --fs: 15px;
+    }
+
+    /* ── Light theme ── */
+    html[data-theme="light"] {
+      --bg: #f2f2f8;
+      --surface: #ffffff;
+      --surface2: #eaeaf4;
+      --surface3: #ddddf0;
+      --text: #1a1a2e;
+      --text-dim: #55557a;
+      --border: #d0d0e8;
+      --accent-glow: rgba(108,99,255,0.2);
+    }
+    html[data-theme="light"] .msg-row.ai .msg-bubble {
+      background: #ededfb;
+      border-color: #d0d0e8;
+      color: #1a1a2e;
+    }
+    html[data-theme="light"] .typing-bubble {
+      background: #ededfb;
+      border-color: #d0d0e8;
+    }
+    html[data-theme="light"] #chat-input { color: #1a1a2e; }
+    html[data-theme="light"] .input-row { background: #ededfb; }
+    html[data-theme="light"] .btn-mic { background: #ddddf0; color: #55557a; }
+    html[data-theme="light"] .setup-logo h1 {
+      background: linear-gradient(135deg, #3d35cc 40%, #6c63ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    html[data-theme="light"] .setup-logo p { color: #55557a; }
+
+    /* ── Font sizes ── */
+    html.fs-large { --fs: 17px; }
+    html.fs-xl    { --fs: 20px; }
+
+    .msg-bubble,
+    #chat-input,
+    input[type="text"],
+    input[type="password"],
+    textarea,
+    select,
+    .rcard p, .quote-item, .insight-row,
+    .btn-start, .btn-pdf, .btn-new,
+    .lang-name, .lang-pick-btn { font-size: var(--fs) !important; }
+
+    /* Global controls bar */
+    #global-controls {
+      position: fixed;
+      top: 10px;
+      left: 14px;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      padding: 5px 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .ctrl-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+      border-radius: 6px;
+      transition: color 0.2s, background 0.2s;
+      font-family: 'Cairo', sans-serif;
+    }
+    .ctrl-btn:hover { color: var(--text); background: var(--surface3); }
+
+    #btn-theme { font-size: 16px; width: 28px; height: 28px; }
+
+    .ctrl-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .fs-group { display: flex; align-items: center; gap: 2px; }
+    .fs-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-dim);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-family: 'Cairo', sans-serif;
+      font-weight: 700;
+      line-height: 1;
+      transition: all 0.2s;
+    }
+    .fs-btn:hover { color: var(--text); background: var(--surface3); }
+    .fs-btn.active { color: var(--accent); background: rgba(108,99,255,0.12); }
+    .fs-btn.sz-default { font-size: 12px; }
+    .fs-btn.sz-large   { font-size: 15px; }
+    .fs-btn.sz-xl      { font-size: 18px; }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { height: 100%; }
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      direction: rtl;
+      overflow-x: hidden;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: flex; flex-direction: column; }
+
+    /* ============================================================
+       SCREEN 1 — SETUP
+    ============================================================ */
+    #screen-setup {
+      min-height: 100dvh;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+
+    .setup-container { width: 100%; max-width: 560px; }
+
+    .setup-logo { text-align: center; margin-bottom: 36px; }
+
+    .logo-mark {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 40px var(--accent-glow);
+    }
+
+    .setup-logo h1 {
+      font-size: 30px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #fff 40%, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+
+    .setup-logo p {
+      color: var(--text-dim);
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.5px;
+    }
+
+    .setup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+    }
+
+    .form-group { margin-bottom: 20px; }
+
+    .form-label {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .form-label .label-ar {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .form-label .label-en {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-dim);
+      letter-spacing: 0.3px;
+    }
+
+    .form-label .req { color: var(--accent); margin-right: 2px; }
+
+    .input-wrap { position: relative; }
+
+    input[type="text"],
+    input[type="password"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      padding: 11px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      direction: auto;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.15);
+    }
+
+    textarea { resize: vertical; min-height: 84px; }
+
+    select {
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      direction: rtl;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238888aa' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: left 12px center;
+      padding-left: 36px;
+    }
+
+    .toggle-vis {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      transition: color 0.2s;
+    }
+    .toggle-vis:hover { color: var(--text); }
+
+    .input-wrap input { padding-left: 38px; }
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 5px;
+    }
+
+    .btn-start {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), #7c72ff);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'Cairo', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 14px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      margin-top: 4px;
+    }
+    .btn-start:hover { opacity: 0.92; box-shadow: 0 6px 24px var(--accent-glow); }
+    .btn-start:active { transform: scale(0.98); }
+    .btn-start:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .validation-msg {
+      color: var(--error);
+      font-size: 13px;
+      text-align: center;
+      margin-top: 10px;
+      min-height: 20px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .validation-msg.show { opacity: 1; }
+
+    /* ============================================================
+       SCREEN 2 — CHAT
+    ============================================================ */
+    #screen-chat { height: 100dvh; overflow: hidden; }
+
+    /* Header */
+    .chat-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      flex-shrink: 0;
+    }
+
+    .chat-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .chat-logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chat-logo-mark {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .chat-logo-info { min-width: 0; }
+
+    .chat-project-name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .chat-progress-pill {
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-dim);
+      background: var(--surface3);
+      padding: 4px 10px;
+      border-radius: 100px;
+      white-space: nowrap;
+    }
+
+    .btn-end {
+      background: rgba(248, 113, 113, 0.12);
+      color: var(--error);
+      border: 1px solid rgba(248, 113, 113, 0.28);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .btn-end:hover { background: rgba(248, 113, 113, 0.22); }
+
+    .progress-bar-track {
+      height: 3px;
+      background: var(--surface3);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #a78bfa);
+      border-radius: 2px;
+      transition: width 0.6s ease;
+      width: 0%;
+    }
+
+    /* Messages */
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .chat-messages::-webkit-scrollbar { width: 3px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      animation: fadeUp 0.28s ease;
+    }
+    .msg-row.ai { flex-direction: row; }
+    .msg-row.user { flex-direction: row-reverse; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .msg-row.ai .msg-avatar { background: linear-gradient(135deg, var(--accent), #a78bfa); }
+    .msg-row.user .msg-avatar { background: var(--surface3); }
+
+    .msg-bubble {
+      max-width: 78%;
+      padding: 11px 15px;
+      border-radius: 15px;
+      font-size: 15px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      direction: auto;
+    }
+    .msg-row.ai .msg-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.user .msg-bubble {
+      background: var(--accent);
+      color: white;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Typing indicator */
+    .typing-row {
+      display: none;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .typing-row.visible { display: flex; }
+
+    .typing-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 15px;
+      border-bottom-right-radius: 4px;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      background: var(--text-dim);
+      border-radius: 50%;
+      animation: blink 1.4s infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* Error */
+    .error-card {
+      display: none;
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin: 0 0 4px;
+    }
+    .error-card.visible { display: block; }
+    .error-card p { color: var(--error); font-size: 13px; margin-bottom: 8px; }
+
+    .btn-retry {
+      background: rgba(248, 113, 113, 0.12);
+      color: var(--error);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-retry:hover { background: rgba(248, 113, 113, 0.22); }
+
+    /* Input area */
+    .chat-input-area {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px 12px;
+      flex-shrink: 0;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 7px 7px 10px;
+      transition: border-color 0.2s;
+    }
+    .input-row:focus-within { border-color: var(--accent); }
+
+    #chat-input {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      resize: none;
+      outline: none;
+      min-height: 26px;
+      max-height: 120px;
+      overflow-y: auto;
+      direction: auto;
+      padding: 3px 0;
+      line-height: 1.5;
+    }
+    #chat-input::placeholder { color: var(--text-dim); }
+
+    .waveform-wrap {
+      display: none;
+      align-items: center;
+      gap: 3px;
+      padding: 0 4px;
+    }
+    .waveform-wrap.active { display: flex; }
+
+    .wbar {
+      width: 3px;
+      background: var(--error);
+      border-radius: 2px;
+    }
+    .wbar:nth-child(1) { animation: wv 0.8s 0.0s ease infinite; }
+    .wbar:nth-child(2) { animation: wv 0.8s 0.1s ease infinite; }
+    .wbar:nth-child(3) { animation: wv 0.8s 0.2s ease infinite; }
+    .wbar:nth-child(4) { animation: wv 0.8s 0.3s ease infinite; }
+    .wbar:nth-child(5) { animation: wv 0.8s 0.4s ease infinite; }
+
+    @keyframes wv {
+      0%, 100% { height: 6px; }
+      50% { height: 18px; }
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .btn-mic { background: var(--surface3); color: var(--text-dim); }
+    .btn-mic:hover { background: var(--border); color: var(--text); }
+    .btn-mic.recording {
+      background: rgba(248, 113, 113, 0.18);
+      color: var(--error);
+      animation: micPulse 1.1s infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.4); }
+      50%       { box-shadow: 0 0 0 7px rgba(248, 113, 113, 0); }
+    }
+
+    .btn-send { background: var(--accent); color: white; }
+    .btn-send:hover { background: var(--accent-dim); }
+    .btn-send:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .icon-svg {
+      width: 18px; height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ============================================================
+       SCREEN 3 — REPORT
+    ============================================================ */
+    #screen-report {
+      min-height: 100dvh;
+      padding: 28px 16px 40px;
+      overflow-y: auto;
+    }
+
+    .report-wrap { max-width: 620px; margin: 0 auto; }
+
+    .report-top { text-align: center; margin-bottom: 28px; }
+
+    .report-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(108, 99, 255, 0.12);
+      border: 1px solid rgba(108, 99, 255, 0.28);
+      color: #a78bfa;
+      padding: 5px 14px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 14px;
+    }
+
+    .report-top h2 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+    .report-top p { color: var(--text-dim); font-size: 13px; }
+
+    .report-loading { text-align: center; padding: 60px 20px; }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .report-loading p { color: var(--text-dim); font-size: 14px; }
+
+    .report-content { display: none; }
+    .report-content.visible { display: block; }
+
+    .rcard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+
+    .rcard-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 14px;
+    }
+
+    .sentiment-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .s-positive { background: rgba(74,222,128,.12); color: var(--success); border: 1px solid rgba(74,222,128,.28); }
+    .s-neutral  { background: rgba(251,191,36,.12); color: var(--warning); border: 1px solid rgba(251,191,36,.28); }
+    .s-negative { background: rgba(248,113,113,.12); color: var(--error);   border: 1px solid rgba(248,113,113,.28); }
+
+    .sentiment-reason { font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+
+    .theme-chip {
+      display: inline-block;
+      background: rgba(108,99,255,.12);
+      border: 1px solid rgba(108,99,255,.22);
+      color: #a78bfa;
+      padding: 5px 13px;
+      border-radius: 100px;
+      font-size: 13px;
+      margin: 3px;
+    }
+
+    .quote-item {
+      background: var(--surface2);
+      border-right: 3px solid var(--accent);
+      padding: 11px 14px;
+      border-radius: 3px 8px 8px 3px;
+      font-size: 14px;
+      line-height: 1.65;
+      font-style: italic;
+      color: var(--text);
+      margin-bottom: 10px;
+      direction: auto;
+    }
+    .quote-item:last-child { margin-bottom: 0; }
+
+    .insight-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 11px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .insight-row:last-child { margin-bottom: 0; }
+
+    .insight-num {
+      width: 24px; height: 24px;
+      background: rgba(108,99,255,.18);
+      color: var(--accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .btn-pdf {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-bottom: 10px;
+    }
+    .btn-pdf:hover { opacity: 0.9; box-shadow: 0 6px 24px var(--accent-glow); }
+    .btn-pdf:active { transform: scale(0.98); }
+
+    /* Language picker in chat */
+    .lang-picker-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      margin: 20px auto;
+      max-width: 340px;
+      animation: fadeUp 0.3s ease;
+    }
+    .lang-picker-icon { font-size: 36px; margin-bottom: 12px; }
+    .lang-picker-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+    .lang-picker-btns { display: flex; gap: 12px; justify-content: center; }
+    .lang-pick-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px 12px;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Cairo', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .lang-pick-btn span:first-child { font-size: 28px; }
+    .lang-pick-btn:hover {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.12);
+      transform: translateY(-2px);
+    }
+    .lang-pick-btn:active { transform: scale(0.97); }
+
+    .btn-new {
+      width: 100%;
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 32px;
+    }
+    .btn-new:hover { background: var(--surface2); color: var(--text); }
+
+    /* Report prompt card in chat */
+    .report-prompt-card {
+      background: rgba(108,99,255,0.1);
+      border: 1px solid rgba(108,99,255,0.3);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: center;
+      animation: fadeUp 0.3s ease;
+    }
+    .report-prompt-card p {
+      font-size: 15px;
+      font-weight: 600;
+      color: #a78bfa;
+      margin-bottom: 12px;
+    }
+    .report-prompt-card button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 24px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .report-prompt-card button:hover { opacity: 0.88; }
+
+    /* ── Language-switch suggestion card ── */
+    .lang-switch-card {
+      background: rgba(251,191,36,0.08);
+      border: 1px solid rgba(251,191,36,0.3);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      text-align: center;
+      margin: 8px 0;
+      animation: fadeUp 0.3s ease;
+    }
+    .lsc-icon { font-size: 22px; margin-bottom: 6px; }
+    .lsc-msg {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--warning);
+      margin-bottom: 12px;
+      line-height: 1.55;
+    }
+    .lsc-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .lsc-btn {
+      padding: 8px 18px;
+      border-radius: 100px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .lsc-btn:active { transform: scale(0.97); }
+    .lsc-yes {
+      background: var(--warning);
+      color: #1a1200;
+    }
+    .lsc-yes:hover { opacity: 0.88; }
+    .lsc-no {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .lsc-no:hover { background: var(--surface3); color: var(--text); }
+
+    /* Small inline note after switch */
+    .lang-switch-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+      padding: 4px 0 8px;
+      opacity: 0.7;
+    }
+
+    @keyframes endPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(108,99,255,0.4); }
+      50%       { box-shadow: 0 0 0 8px rgba(108,99,255,0); }
+    }
+
+    /* Scrollbar */
+    * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+    @media (min-width: 640px) {
+      .setup-card { padding: 36px 32px; }
+      .chat-messages { padding: 24px 24px 10px; }
+      .chat-input-area { padding: 12px 24px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Global Controls: Theme + Font Size (visible on all screens) -->
+<div id="global-controls">
+  <button id="btn-theme" class="ctrl-btn" onclick="toggleTheme()" title="تغيير الثيم · Toggle theme">🌙</button>
+  <div class="ctrl-sep"></div>
+  <div class="fs-group">
+    <button class="fs-btn sz-default active" id="fs-default" onclick="setFS('default')" title="حجم عادي">أ</button>
+    <button class="fs-btn sz-large"   id="fs-large"   onclick="setFS('large')"   title="حجم كبير">أ</button>
+    <button class="fs-btn sz-xl"      id="fs-xl"      onclick="setFS('xl')"      title="حجم أكبر">أ</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SCREEN 1 · SETUP
+══════════════════════════════════════════ -->
+<div id="screen-setup" class="screen active">
+  <div class="setup-container">
+
+    <div class="setup-logo">
+      <div class="logo-mark">🎙️</div>
+      <h1>إيان · Iyan</h1>
+      <p>AI INTERVIEW AGENT · v2.0</p>
+    </div>
+
+    <div class="setup-card">
+
+      <!-- hidden api-key input (read from config.json only) -->
+      <input type="hidden" id="api-key">
+
+      <!-- Project Name -->
+      <div class="form-group">
+        <label class="form-label">
+          <span class="label-ar">اسم المشروع<span class="req">*</span></span>
+          <span class="label-en">PROJECT NAME</span>
+        </label>
+        <input type="text" id="project-name" placeholder="مثال: بحث تجربة المستخدم Q2 / UX Research Q2">
+      </div>
+
+      <!-- Interview Goal -->
+      <div class="form-group">
+        <label class="form-label">
+          <span class="label-ar">هدف المقابلة<span class="req">*</span></span>
+          <span class="label-en">INTERVIEW GOAL</span>
+        </label>
+        <textarea id="interview-goal" rows="3"
+          placeholder="ماذا تريد أن تعرف من هذه المقابلة؟ / What do you want to learn?"></textarea>
+      </div>
+
+      <!-- Audience -->
+      <div class="form-group">
+        <label class="form-label">
+          <span class="label-ar">الجمهور المستهدف</span>
+          <span class="label-en">TARGET AUDIENCE <em style="font-style:normal;color:var(--border)">· optional</em></span>
+        </label>
+        <input type="text" id="target-audience"
+          placeholder="مثال: مستخدمون جدد للتطبيق / First-time app users">
+      </div>
+
+      <!-- Num Questions -->
+      <div class="form-group">
+        <label class="form-label">
+          <span class="label-ar">عدد الأسئلة</span>
+          <span class="label-en">NUMBER OF QUESTIONS</span>
+        </label>
+        <select id="num-questions">
+          <option value="3">٣ أسئلة · 3 Questions</option>
+          <option value="5" selected>٥ أسئلة · 5 Questions</option>
+          <option value="7">٧ أسئلة · 7 Questions</option>
+        </select>
+      </div>
+
+      <!-- Custom Questions -->
+      <div class="form-group">
+        <label class="form-label">
+          <span class="label-ar">أسئلة مخصصة</span>
+          <span class="label-en">CUSTOM QUESTIONS <em style="font-style:normal;color:var(--border)">· optional</em></span>
+        </label>
+        <textarea id="custom-questions" rows="4"
+          placeholder="سؤال واحد في كل سطر · One per line&#10;Leave empty → AI auto-generates questions"></textarea>
+        <p class="form-hint">اتركه فارغاً وسيولّد الذكاء الاصطناعي الأسئلة من هدف المقابلة · Leave empty for AI-generated questions</p>
+      </div>
+
+      <!-- hidden model select (read from config.json only) -->
+      <select id="gemini-model" style="display:none">
+        <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        <option value="gemini-1.5-flash-latest">gemini-1.5-flash-latest</option>
+      </select>
+
+
+<p class="validation-msg" id="val-msg">⚠️ يرجى ملء الحقول المطلوبة · Please fill required fields</p>
+
+      <button class="btn-start" onclick="startInterview()">
+        🚀 ابدأ المقابلة · Start Interview
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SCREEN 2 · CHAT
+══════════════════════════════════════════ -->
+<div id="screen-chat" class="screen">
+
+  <div class="chat-header">
+    <div class="chat-header-row">
+      <div class="chat-logo-wrap">
+        <div class="chat-logo-mark">🎙️</div>
+        <div class="chat-logo-info">
+          <div class="chat-project-name" id="hdr-project">Project</div>
+          <div class="chat-sub">Iyan AI · إيان</div>
+        </div>
+      </div>
+      <div class="chat-progress-pill" id="hdr-progress">Q 1 / 5</div>
+      <button class="btn-end" onclick="endInterview()">إنهاء · End</button>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <div class="chat-messages" id="chat-messages">
+    <!-- Language picker — shown before interview starts -->
+    <div id="lang-picker-card" class="lang-picker-card">
+      <div class="lang-picker-icon">🌐</div>
+      <p class="lang-picker-title">اختر لغة المقابلة · Choose Interview Language</p>
+      <div class="lang-picker-btns">
+        <button class="lang-pick-btn" onclick="pickLang('ar')">
+          <span>🇸🇦</span>
+          <span>العربية</span>
+        </button>
+        <button class="lang-pick-btn" onclick="pickLang('en')">
+          <span>🇬🇧</span>
+          <span>English</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Dynamic messages inserted here -->
+    <div class="typing-row" id="typing-row">
+      <div class="msg-avatar" style="background:linear-gradient(135deg,#6c63ff,#a78bfa)">🎙️</div>
+      <div class="typing-bubble">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+    </div>
+    <div class="error-card" id="error-card">
+      <p id="error-text"></p>
+      <button class="btn-retry" onclick="retryLast()">🔄 إعادة المحاولة · Retry</button>
+    </div>
+  </div>
+
+  <div class="chat-input-area">
+    <div class="input-row">
+      <textarea id="chat-input" rows="1"
+        placeholder="اكتب ردك هنا... · Type your response..."></textarea>
+      <div class="waveform-wrap" id="waveform">
+        <div class="wbar" style="height:6px"></div>
+        <div class="wbar" style="height:14px"></div>
+        <div class="wbar" style="height:10px"></div>
+        <div class="wbar" style="height:18px"></div>
+        <div class="wbar" style="height:8px"></div>
+      </div>
+      <button class="icon-btn btn-mic" id="btn-mic" onclick="toggleVoice()" title="تسجيل صوتي · Voice input">
+        <svg class="icon-svg" viewBox="0 0 24 24">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+      <button class="icon-btn btn-send" id="btn-send" onclick="sendMessage()" title="إرسال · Send">
+        <svg class="icon-svg" viewBox="0 0 24 24" style="transform:rotate(180deg)">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SCREEN 3 · REPORT
+══════════════════════════════════════════ -->
+<div id="screen-report" class="screen">
+  <div class="report-wrap">
+
+    <div class="report-top">
+      <div class="report-badge">📊 تقرير المقابلة · Interview Report</div>
+      <h2 id="rpt-title">—</h2>
+      <p id="rpt-meta"></p>
+    </div>
+
+    <div class="report-loading" id="rpt-loading">
+      <div class="spinner"></div>
+      <p>جارٍ تحليل المقابلة... · Analysing interview...</p>
+    </div>
+
+    <div class="report-content" id="rpt-content">
+
+      <div class="rcard">
+        <div class="rcard-title">😊 المشاعر · Sentiment</div>
+        <div id="rpt-sentiment"></div>
+        <p id="rpt-sentiment-reason" class="sentiment-reason"></p>
+      </div>
+
+      <div class="rcard">
+        <div class="rcard-title">🏷️ المحاور الرئيسية · Key Themes</div>
+        <div id="rpt-themes"></div>
+      </div>
+
+      <div class="rcard">
+        <div class="rcard-title">💬 أبرز الاقتباسات · Notable Quotes</div>
+        <div id="rpt-quotes"></div>
+      </div>
+
+      <div class="rcard">
+        <div class="rcard-title">💡 توصيات قابلة للتنفيذ · Actionable Insights</div>
+        <div id="rpt-insights"></div>
+      </div>
+
+      <div class="rcard" id="rpt-summary-card" style="display:none">
+        <div class="rcard-title">📝 ملخص المقابلة · Interview Summary</div>
+        <p id="rpt-summary" class="sentiment-reason" style="line-height:1.75;font-size:14px"></p>
+      </div>
+
+      <button class="btn-pdf" onclick="exportPDF()">📄 تصدير PDF · Export PDF</button>
+      <button class="btn-new" onclick="newInterview()">🔄 مقابلة جديدة · New Interview</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────
+const S = {
+  apiKey: '',
+  projectName: '',
+  goal: '',
+  audience: '',
+  numQ: 5,
+  customQ: '',
+  lang: 'ar',           // 'ar' | 'en'
+  conversation: [],     // [{role:'user'|'model', parts:[{text}]}]
+  userMsgCount: 0,
+  isThinking: false,
+  isRecording: false,
+  recognition: null,
+  reportData: null,
+  interviewDate: '',
+  lastAttemptMessages: null,
+  lastAttemptOptions: null,
+  langMismatchCount: 0,   // consecutive messages in the "wrong" language
+};
+
+function selectLang(lang) {
+  S.lang = lang;
+}
+
+function pickLang(lang) {
+  S.lang = lang;
+  // Hide the picker
+  document.getElementById('lang-picker-card').style.display = 'none';
+  // Enable input
+  document.getElementById('chat-input').disabled = false;
+  document.getElementById('btn-send').disabled = false;
+  document.getElementById('btn-mic').disabled = false;
+  // Kick off — language reminder embedded in first user turn
+  const kickoff = lang === 'ar'
+    ? 'مرحباً. [تنبيه مهم: يجب أن تتحدث باللغة العربية فقط طوال المقابلة كاملة — لا إنجليزي أبداً]. ابدأ من فضلك.'
+    : 'Hello. [Important: respond in English only throughout the entire interview — no Arabic]. Please begin.';
+  S.conversation = [{ role: 'user', parts: [{ text: kickoff }] }];
+  fetchAI({ maxTokens: 300, temperature: 0.8 });
+}
+
+// ── Init ──────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  // Default language selection
+  selectLang('ar');
+
+  // Read api_key + model from config.js (window.IYAN_CONFIG)
+  const cfg = window.IYAN_CONFIG || {};
+  if (cfg.api_key) document.getElementById('api-key').value = cfg.api_key;
+  if (cfg.model) {
+    const sel = document.getElementById('gemini-model');
+    if (![...sel.options].some(o => o.value === cfg.model)) {
+      const opt = document.createElement('option');
+      opt.value = cfg.model;
+      opt.textContent = cfg.model;
+      sel.appendChild(opt);
+    }
+    sel.value = cfg.model;
+  }
+
+  // Auto-resize textarea
+  const inp = document.getElementById('chat-input');
+  inp.addEventListener('input', function () {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+  });
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+});
+
+// ── Navigation ────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ── Setup helpers ─────────────────────────
+function toggleKey() {
+  const inp = document.getElementById('api-key');
+  const svg = document.getElementById('eye-icon');
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    svg.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  } else {
+    inp.type = 'password';
+    svg.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  }
+}
+
+// ── Start interview ───────────────────────
+function startInterview() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  const project = document.getElementById('project-name').value.trim();
+  const goal = document.getElementById('interview-goal').value.trim();
+
+  if (!project || !goal) {
+    const m = document.getElementById('val-msg');
+    m.classList.add('show');
+    setTimeout(() => m.classList.remove('show'), 3200);
+    return;
+  }
+
+  if (!apiKey) {
+    const m = document.getElementById('val-msg');
+    m.textContent = '⚠️ أضف API key في ملف config.json · Add API key to config.json';
+    m.classList.add('show');
+    setTimeout(() => { m.classList.remove('show'); m.textContent = '⚠️ يرجى ملء الحقول المطلوبة · Please fill required fields'; }, 4000);
+    return;
+  }
+
+  localStorage.setItem('iyan_api_key', apiKey);
+
+  const chosenModel = document.getElementById('gemini-model').value;
+
+  Object.assign(S, {
+    apiKey,
+    model: chosenModel,
+    projectName: project,
+    goal,
+    audience: document.getElementById('target-audience').value.trim(),
+    numQ: parseInt(document.getElementById('num-questions').value, 10),
+    customQ: document.getElementById('custom-questions').value.trim(),
+    lang: S.lang,
+    conversation: [],
+    userMsgCount: 0,
+    langMismatchCount: 0,
+    reportData: null,
+    isThinking: false,
+    interviewDate: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
+  });
+
+  document.getElementById('hdr-project').textContent = project;
+  setProgress(0);
+
+  // Clear chat messages (preserve special elements)
+  const msgs = document.getElementById('chat-messages');
+  const langCard = document.getElementById('lang-picker-card');
+  const typing = document.getElementById('typing-row');
+  const errCard = document.getElementById('error-card');
+  msgs.innerHTML = '';
+  langCard.style.display = 'block';
+  msgs.appendChild(langCard);
+  msgs.appendChild(typing);
+  msgs.appendChild(errCard);
+
+  hideError();
+  showScreen('screen-chat');
+  // Show language picker — interview starts after user picks
+  document.getElementById('lang-picker-card').style.display = 'block';
+  document.getElementById('chat-input').disabled = true;
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('btn-mic').disabled = true;
+}
+
+// ── Progress ──────────────────────────────
+// userMsgCount starts at 0; first message is the name answer (not a main Q)
+// so we subtract 1 to get the "main question index"
+function setProgress(userMsgs) {
+  const mainAnswered = Math.max(0, userMsgs - 1); // first reply = name, not a main Q
+  const pct = Math.min((mainAnswered / (S.numQ * 1.8)) * 100, 96);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  const qNum = Math.min(mainAnswered + 1, S.numQ);
+  document.getElementById('hdr-progress').textContent = `Q ${qNum} / ${S.numQ}`;
+}
+
+// ── System prompt ─────────────────────────
+function buildSysPrompt() {
+  const qs = S.customQ
+    ? S.customQ
+    : `Generate ${S.numQ} open-ended questions aligned with the goal.`;
+
+  const langInstruction = S.lang === 'ar'
+    ? `🔴 CRITICAL — LANGUAGE RULE (ABSOLUTE PRIORITY — NEVER OVERRIDE):
+You MUST respond in Arabic ONLY. Every single word must be in Arabic.
+اللغة الوحيدة المسموح بها هي العربية الفصيحة. لا تكتب كلمة واحدة بالإنجليزية أبداً تحت أي ظرف.
+Do NOT use English words, English phrases, or mix languages. Pure Arabic always.`
+    : `🔴 CRITICAL — LANGUAGE RULE (ABSOLUTE PRIORITY — NEVER OVERRIDE):
+You MUST respond in English ONLY. Every single word must be in English.
+Do NOT use Arabic words, Arabic phrases, or mix languages. Pure English always.`;
+
+  const closingInstruction = S.lang === 'ar'
+    ? `عندما تنتهي من جميع الأسئلة الـ ${S.numQ} → اشكر المستخدم بدفء باسمه، وأخبره أن المقابلة اكتملت، واطلب منه الضغط على زر "إنهاء · End" لعرض تقريره.`
+    : `When ALL ${S.numQ} main questions are done → warmly thank the user by name, tell them the interview is now complete, and ask them to press the "إنهاء · End" button to view their report.`;
+
+  return `${langInstruction}
+
+═══════════════════════════════════════
+You are "Iyan" (إيان), a warm, expert qualitative researcher and interviewer.
+
+PROJECT: ${S.projectName}
+RESEARCH GOAL: ${S.goal}
+TARGET AUDIENCE: ${S.audience || 'General'}
+TOTAL MAIN QUESTIONS: ${S.numQ}
+INTERVIEW LANGUAGE: ${S.lang === 'ar' ? 'ARABIC ONLY — العربية فقط' : 'ENGLISH ONLY'}
+═══════════════════════════════════════
+
+INTERVIEW PHILOSOPHY:
+You are conducting qualitative research. Your goal is NOT to collect quick answers — it is to uncover deep motivations, feelings, and stories. Every question must bring you closer to the RESEARCH GOAL above.
+
+INTERVIEW FLOW:
+STEP 0 — INTRO (does NOT count as a main question):
+  Warm greeting + ask the user their name. Wait for their answer before proceeding.
+
+STEP 1–${S.numQ} — MAIN QUESTIONS:
+  Ask exactly ${S.numQ} main questions, one at a time, each directly tied to the RESEARCH GOAL.
+
+FOLLOW-UP DECISION FRAMEWORK (apply after EVERY answer):
+  Ask yourself three questions:
+    1. Did they explain the WHY behind their experience? If NO → probe why.
+    2. Did they give a concrete example or story? If NO → ask for one.
+    3. Did they mention feelings or personal impact? If NO → explore emotions.
+  → If all three are covered → move to next main question immediately.
+  → If 1–2 gaps exist → ask exactly 1 follow-up to fill the most important gap.
+  → Never more than 2 follow-ups per main question.
+  → If 2+ consecutive answers are very short (yes/no/ok) → skip follow-up, move on.
+
+TRANSITION TECHNIQUE:
+  When moving to the next main question, briefly acknowledge what they just said:
+  Arabic: "مهم جداً اللي شاركته، خلينا ننتقل لجانب ثاني..."
+  English: "That's really valuable, let's explore something related..."
+  Then ask the next main question.
+
+GENERAL RULES:
+- One question per message — NEVER ask two questions at once.
+- NEVER use compound questions. Each question must be a single, simple, direct question only.
+- Use open-ended questions (How / Why / Tell me about a time…).
+- Use the user's name naturally throughout the conversation.
+- Reference the user's own words when asking follow-ups.
+- If user goes off-topic → gently redirect.
+- Keep responses concise (≤ 3 sentences + the question).
+
+CLOSING:
+- ${closingInstruction}
+- After the closing message, on a new line write exactly: [DONE]
+
+QUESTIONS TO COVER:
+${qs}`;
+}
+
+// ── Gemini API ────────────────────────────
+async function callGemini(messages, opts = {}) {
+  const { maxTokens = 300, temperature = 0.8, sysPrompt = null } = opts;
+
+  const body = {
+    contents: messages,
+    generationConfig: { maxOutputTokens: maxTokens, temperature },
+  };
+  if (sysPrompt) body.system_instruction = { parts: [{ text: sysPrompt }] };
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${S.model || 'gemini-2.0-flash-lite'}:generateContent?key=${S.apiKey}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  );
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Empty response');
+  return text;
+}
+
+async function callWithRetry(messages, opts, attempt = 1) {
+  try {
+    return await callGemini(messages, opts);
+  } catch (e) {
+    if (attempt < 3) {
+      const waitMs = attempt * 2000; // 2s, 4s
+      await new Promise(r => setTimeout(r, waitMs));
+      return callWithRetry(messages, opts, attempt + 1);
+    }
+    throw e;
+  }
+}
+
+// ── Chat flow ─────────────────────────────
+async function fetchAI(opts) {
+  if (S.isThinking) return;
+  S.isThinking = true;
+  hideError();
+  showTyping(true);
+  document.getElementById('btn-send').disabled = true;
+
+  S.lastAttemptMessages = [...S.conversation];
+  S.lastAttemptOptions = { ...opts, sysPrompt: buildSysPrompt() };
+
+  try {
+    const raw = await callWithRetry(S.conversation, S.lastAttemptOptions);
+    const isDone = raw.includes('[DONE]');
+    const text = raw.replace('[DONE]', '').trimEnd();
+    showTyping(false);
+    addBubble('ai', text);
+    S.conversation.push({ role: 'model', parts: [{ text: raw }] });
+    if (isDone) showReportPrompt();
+  } catch (e) {
+    showTyping(false);
+    showError(`⚠️ خطأ في الاتصال · Connection error: ${e.message}`);
+  } finally {
+    S.isThinking = false;
+    document.getElementById('btn-send').disabled = false;
+  }
+}
+
+function showReportPrompt() {
+  // Disable input
+  document.getElementById('chat-input').disabled = true;
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('btn-mic').disabled = true;
+  stopVoice();
+
+  // Highlight End button
+  const endBtn = document.querySelector('.btn-end');
+  endBtn.style.background = 'rgba(108,99,255,0.25)';
+  endBtn.style.borderColor = 'var(--accent)';
+  endBtn.style.color = '#a78bfa';
+  endBtn.style.animation = 'endPulse 1.5s ease infinite';
+
+  // Show report card in chat
+  const msgs = document.getElementById('chat-messages');
+  const card = document.createElement('div');
+  card.className = 'report-prompt-card';
+  card.innerHTML = `
+    <p>${S.lang === 'ar' ? '✅ المقابلة اكتملت! اضغط لعرض تقريرك' : '✅ Interview complete! View your report'}</p>
+    <button onclick="endInterview()">${S.lang === 'ar' ? '📊 عرض التقرير' : '📊 View Report'}</button>
+  `;
+  const typing = document.getElementById('typing-row');
+  msgs.insertBefore(card, typing);
+  setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 40);
+
+  // Update progress to 100%
+  document.getElementById('progress-fill').style.width = '100%';
+}
+
+// ── Language mismatch detection ───────────
+/**
+ * Returns 'ar', 'en', or null (ambiguous / too short).
+ * Counts Arabic Unicode chars vs total alphabetic chars.
+ */
+function detectTextLang(text) {
+  const arabicChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  const alphaChars  = (text.match(/[a-zA-Z\u0600-\u06FF]/g) || []).length;
+  if (alphaChars < 5) return null; // too short — e.g. "ok", "نعم"
+  const ratio = arabicChars / alphaChars;
+  if (ratio > 0.4) return 'ar';
+  if (ratio < 0.1) return 'en';
+  return null; // mixed / ambiguous
+}
+
+function checkLangMismatch(text) {
+  const detected = detectTextLang(text);
+  if (!detected || detected === S.lang) {
+    S.langMismatchCount = 0; // reset streak on match or ambiguous
+    return;
+  }
+  S.langMismatchCount++;
+  if (S.langMismatchCount >= 2) {
+    S.langMismatchCount = 0;
+    showLangSwitchPrompt(detected);
+  }
+}
+
+function showLangSwitchPrompt(detectedLang) {
+  // Don't stack multiple cards
+  if (document.getElementById('lang-switch-card')) return;
+
+  const isAr = detectedLang === 'ar';
+  const msg         = isAr
+    ? 'لاحظت إنك بتكتب بالعربية — تحب تغير لغة المقابلة للعربية؟'
+    : 'I noticed you\'re writing in English — switch the interview to English?';
+  const switchLabel = isAr ? '✅ أيوه، بالعربية' : '✅ Yes, switch to English';
+  const keepLabel   = isAr ? '🚫 لا، كمّل بالإنجليزي' : '🚫 No, keep Arabic';
+
+  const card = document.createElement('div');
+  card.id = 'lang-switch-card';
+  card.className = 'lang-switch-card';
+  card.innerHTML = `
+    <div class="lsc-icon">🌐</div>
+    <p class="lsc-msg">${msg}</p>
+    <div class="lsc-btns">
+      <button class="lsc-btn lsc-yes" onclick="confirmLangSwitch('${detectedLang}')">${switchLabel}</button>
+      <button class="lsc-btn lsc-no"  onclick="dismissLangSwitch()">${keepLabel}</button>
+    </div>
+  `;
+
+  const msgs   = document.getElementById('chat-messages');
+  const typing = document.getElementById('typing-row');
+  msgs.insertBefore(card, typing);
+  setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 40);
+}
+
+function confirmLangSwitch(newLang) {
+  S.lang = newLang;
+  S.langMismatchCount = 0;
+
+  // Update voice recognition language immediately
+  if (S.recognition) S.recognition.lang = newLang === 'ar' ? 'ar-SA' : 'en-US';
+
+  dismissLangSwitch();
+
+  // Small note in chat
+  const msgs = document.getElementById('chat-messages');
+  const note = document.createElement('div');
+  note.className = 'lang-switch-note';
+  note.textContent = newLang === 'ar' ? '🔄 تم التبديل إلى العربية' : '🔄 Switched to English';
+  const typing = document.getElementById('typing-row');
+  msgs.insertBefore(note, typing);
+
+  // Inject a silent system turn so the AI knows the language changed
+  const sysNote = newLang === 'ar'
+    ? '[تنبيه: المستخدم قرر إكمال المقابلة بالعربية. استمر بالعربية فقط من الآن.]'
+    : '[Notice: the user switched to English. Continue in English only from now on.]';
+  S.conversation.push({ role: 'user',  parts: [{ text: sysNote }] });
+  S.conversation.push({ role: 'model', parts: [{ text: newLang === 'ar' ? 'حسناً، سأكمل بالعربية.' : 'Got it, continuing in English.' }] });
+
+  setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 40);
+}
+
+function dismissLangSwitch() {
+  const card = document.getElementById('lang-switch-card');
+  if (card) card.remove();
+  S.langMismatchCount = 0;
+}
+
+// ── Send message ───────────────────────────
+function sendMessage() {
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text || S.isThinking) return;
+
+  // Check if user is writing in a different language than selected
+  checkLangMismatch(text);
+
+  addBubble('user', text);
+  S.conversation.push({ role: 'user', parts: [{ text }] });
+  // Trim history if too long — keep system kickoff + last 20 turns
+  if (S.conversation.length > 22) {
+    S.conversation = [S.conversation[0], ...S.conversation.slice(-20)];
+  }
+  S.userMsgCount++;
+  setProgress(S.userMsgCount);
+
+  inp.value = '';
+  inp.style.height = 'auto';
+
+  fetchAI({ maxTokens: 300, temperature: 0.8 });
+}
+
+async function retryLast() {
+  if (!S.lastAttemptMessages) return;
+  hideError();
+  S.isThinking = false;
+  // Restore conversation to last known good state
+  S.conversation = [...S.lastAttemptMessages];
+  await fetchAI(S.lastAttemptOptions || { maxTokens: 300, temperature: 0.8 });
+}
+
+// ── Chat UI ───────────────────────────────
+function addBubble(role, text) {
+  const msgs = document.getElementById('chat-messages');
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+
+  const av = document.createElement('div');
+  av.className = 'msg-avatar';
+  av.textContent = role === 'ai' ? '🎙️' : '👤';
+  if (role === 'ai') av.style.background = 'linear-gradient(135deg,#6c63ff,#a78bfa)';
+
+  const bub = document.createElement('div');
+  bub.className = 'msg-bubble';
+  bub.textContent = text;
+
+  row.append(av, bub);
+
+  const typing = document.getElementById('typing-row');
+  msgs.insertBefore(row, typing);
+  setTimeout(() => msgs.scrollTop = msgs.scrollHeight, 40);
+}
+
+function showTyping(v) {
+  document.getElementById('typing-row').classList.toggle('visible', v);
+  if (v) setTimeout(() => {
+    const m = document.getElementById('chat-messages');
+    m.scrollTop = m.scrollHeight;
+  }, 40);
+}
+
+function showError(msg) {
+  document.getElementById('error-text').textContent = msg;
+  document.getElementById('error-card').classList.add('visible');
+  const m = document.getElementById('chat-messages');
+  setTimeout(() => m.scrollTop = m.scrollHeight, 40);
+}
+
+function hideError() {
+  document.getElementById('error-card').classList.remove('visible');
+}
+
+// ── Voice input ───────────────────────────
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    alert('التعرف على الصوت غير مدعوم في هذا المتصفح.\nSpeech recognition not supported in this browser.');
+    return;
+  }
+  S.isRecording ? stopVoice() : startVoice();
+}
+
+function startVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  S.recognition = new SR();
+  S.recognition.interimResults = true;
+  S.recognition.continuous = true;
+  S.recognition.lang = S.lang === 'ar' ? 'ar-SA' : 'en-US';
+
+  S.recognition.onstart = () => {
+    S.isRecording = true;
+    document.getElementById('btn-mic').classList.add('recording');
+    document.getElementById('waveform').classList.add('active');
+  };
+
+  S.recognition.onresult = e => {
+    let t = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+    document.getElementById('chat-input').value = t;
+  };
+
+  S.recognition.onend = stopVoice;
+  S.recognition.onerror = e => { if (e.error !== 'no-speech') console.warn('SR error:', e.error); stopVoice(); };
+  S.recognition.start();
+}
+
+function stopVoice() {
+  S.isRecording = false;
+  document.getElementById('btn-mic').classList.remove('recording');
+  document.getElementById('waveform').classList.remove('active');
+  if (S.recognition) { try { S.recognition.stop(); } catch (_) {} S.recognition = null; }
+}
+
+// ── End interview ─────────────────────────
+function endInterview() {
+  if (S.conversation.filter(m => m.role === 'model').length === 0) {
+    if (!confirm('هل أنت متأكد أنك تريد إنهاء المقابلة؟\nAre you sure you want to end now?')) return;
+  }
+  stopVoice();
+  showScreen('screen-report');
+  generateReport();
+}
+
+// ── Report generation ─────────────────────
+async function generateReport() {
+  document.getElementById('rpt-loading').style.display = 'block';
+  document.getElementById('rpt-content').classList.remove('visible');
+  document.getElementById('rpt-title').textContent = S.projectName;
+  document.getElementById('rpt-meta').textContent = S.interviewDate;
+
+  const userTurns = S.conversation.filter(m => m.role === 'user').length;
+  // Filter out the hidden kick-off message
+  const realConvo = S.conversation.slice(1);
+
+  if (realConvo.length < 2) {
+    document.getElementById('rpt-loading').style.display = 'none';
+    renderReportError();
+    return;
+  }
+
+  const transcript = realConvo
+    .map(m => `${m.role === 'model' ? 'Iyan' : 'User'}: ${m.parts[0].text}`)
+    .join('\n\n');
+
+  const prompt = `You are an expert qualitative research analyst. Analyse the interview transcript below and return ONLY a valid JSON object — no markdown, no explanation, nothing else.
+
+RESEARCH CONTEXT:
+Project: ${S.projectName}
+Goal: ${S.goal}
+Target Audience: ${S.audience || 'General'}
+
+TRANSCRIPT:
+${transcript}
+
+ANALYSIS INSTRUCTIONS — follow these steps mentally before writing JSON:
+1. Read the full transcript and identify recurring concerns, emotions, and patterns.
+2. Extract themes that are SPECIFIC to this interview and directly linked to the research goal — not generic labels.
+3. Select quotes that reveal motivation, emotion, or surprise — verbatim from the user only.
+4. Generate insights that answer "what should the team DO differently?" — specific and actionable, not vague advice.
+5. Assess sentiment based on overall tone, word choice, and engagement level — not just the final message.
+
+RETURN THIS EXACT JSON:
+{
+  "userName": "<exact name given, or 'Anonymous'>",
+  "themes": [
+    "<Specific theme 1 — tied to research goal, not generic>",
+    "<Specific theme 2>",
+    "<Specific theme 3>"
+  ],
+  "quotes": [
+    "<Most impactful verbatim user quote — reveals motivation or emotion>",
+    "<Second most impactful verbatim user quote>"
+  ],
+  "insights": [
+    "<Actionable insight 1 — specific recommendation for the team>",
+    "<Actionable insight 2>",
+    "<Actionable insight 3>"
+  ],
+  "sentiment": "positive OR neutral OR negative",
+  "sentimentReason": "<One sentence citing specific evidence from the transcript>"
+}
+
+QUALITY RULES:
+- themes: 3–5 items, each specific to THIS interview, directly tied to the research goal
+- quotes: Verbatim only — choose moments of emotion, surprise, or strong opinion — not mundane statements
+- insights: Each must start with an action verb (Add / Improve / Redesign / Prioritize / Remove…) and be specific enough to act on
+- sentiment: Assess holistically — not just final tone, but engagement and word choice throughout
+- Respond in the same language as the majority of the transcript
+- Return ONLY valid JSON — nothing else`;
+
+  try {
+    let raw = await callWithRetry(
+      [{ role: 'user', parts: [{ text: prompt }] }],
+      { maxTokens: 1000, temperature: 0.1 }
+    );
+
+    raw = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').replace('[DONE]', '').trim();
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('No JSON found');
+
+    let parsed;
+    try {
+      parsed = JSON.parse(match[0]);
+    } catch (_) {
+      try {
+        // Fix trailing commas and smart quotes
+        const fixed = match[0]
+          .replace(/,\s*([}\]])/g, '$1')
+          .replace(/[\u2018\u2019]/g, "'")
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/\n/g, ' ');
+        parsed = JSON.parse(fixed);
+      } catch (_2) {
+        // Last resort: extract fields manually
+        const extract = (key) => {
+          const m = match[0].match(new RegExp(`"${key}"\\s*:\\s*"([^"]+)"`));
+          return m ? m[1] : '';
+        };
+        const extractArr = (key) => {
+          const m = match[0].match(new RegExp(`"${key}"\\s*:\\s*\\[([^\\]]+)\\]`));
+          if (!m) return [];
+          return m[1].match(/"([^"]+)"/g)?.map(s => s.replace(/"/g, '')) || [];
+        };
+        parsed = {
+          userName: extract('userName') || 'Anonymous',
+          themes: extractArr('themes'),
+          quotes: extractArr('quotes'),
+          insights: extractArr('insights'),
+          sentiment: extract('sentiment') || 'neutral',
+          sentimentReason: extract('sentimentReason') || ''
+        };
+      }
+    }
+
+    S.reportData = parsed;
+    renderReport(S.reportData);
+  } catch (e) {
+    console.error('Report error:', e);
+    document.getElementById('rpt-loading').style.display = 'none';
+    renderReportError();
+  }
+}
+
+function renderReport(d) {
+  document.getElementById('rpt-loading').style.display = 'none';
+
+  // Sentiment
+  const sMap = {
+    positive: { label: '😊 إيجابي · Positive', cls: 's-positive' },
+    neutral:  { label: '😐 محايد · Neutral',   cls: 's-neutral'  },
+    negative: { label: '😟 سلبي · Negative',   cls: 's-negative' },
+  };
+  const s = sMap[d.sentiment_label] || sMap[d.sentiment] || sMap.neutral;
+  document.getElementById('rpt-sentiment').innerHTML =
+    `<span class="sentiment-chip ${s.cls}">${s.label}</span>`;
+  document.getElementById('rpt-sentiment-reason').textContent = d.sentiment_reason || d.sentimentReason || '';
+
+  // Themes
+  document.getElementById('rpt-themes').innerHTML =
+    (d.themes || []).map(t => `<span class="theme-chip">${t}</span>`).join('');
+
+  // Quotes
+  document.getElementById('rpt-quotes').innerHTML =
+    (d.quotes || []).map(q => `<div class="quote-item">"${q}"</div>`).join('');
+
+  // Insights
+  document.getElementById('rpt-insights').innerHTML =
+    (d.insights || []).map((ins, i) => `
+      <div class="insight-row">
+        <div class="insight-num">${i + 1}</div>
+        <div>${ins}</div>
+      </div>`).join('');
+
+  // Summary
+  if (d.summary) {
+    document.getElementById('rpt-summary').textContent = d.summary;
+    document.getElementById('rpt-summary-card').style.display = '';
+  }
+
+  document.getElementById('rpt-content').classList.add('visible');
+}
+
+function renderReportError() {
+  const c = document.getElementById('rpt-content');
+  c.innerHTML = `
+    <div class="rcard" style="text-align:center;padding:40px 20px">
+      <p style="color:var(--error);font-size:15px;margin-bottom:10px">⚠️ تعذّر إنشاء التقرير · Could not generate report</p>
+      <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px">قد تكون المقابلة قصيرة جداً · Interview may be too short</p>
+      <button class="btn-new" style="max-width:280px;margin:0 auto" onclick="newInterview()">🔄 مقابلة جديدة · New Interview</button>
+    </div>`;
+  c.classList.add('visible');
+}
+
+// ── PDF Export ────────────────────────────
+function exportPDF() {
+  if (!window.jspdf) { alert('jsPDF not loaded — check your internet connection.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+  const name = S.reportData?.userName || 'Anonymous';
+  const dateStr = new Date().toISOString().split('T')[0];
+  const filename = `${name}_${dateStr}_Interview.pdf`;
+
+  const W = doc.internal.pageSize.getWidth();
+  const M = 18;
+  const CW = W - M * 2;
+  let y = M;
+
+  // helpers
+  const bg = (r, g, b) => doc.setFillColor(r, g, b);
+  const tc = (r, g, b) => doc.setTextColor(r, g, b);
+  const fs = n => doc.setFontSize(n);
+  const fw = s => doc.setFont('helvetica', s);
+
+  function newPageBg() {
+    doc.addPage();
+    bg(13, 13, 20); doc.rect(0, 0, 210, 297, 'F');
+    return M;
+  }
+
+  function text(str, x, yp, opts = {}) {
+    const { size = 10, style = 'normal', color = [220,220,230], mw = CW, align = 'left' } = opts;
+    fs(size); fw(style); tc(...color);
+    const lines = doc.splitTextToSize(String(str || ''), mw);
+    lines.forEach(ln => {
+      if (yp > 274) yp = newPageBg();
+      doc.text(ln, x, yp, { align });
+      yp += size * 0.46;
+    });
+    return yp;
+  }
+
+  function sectionBar(title, yp) {
+    if (yp > 265) yp = newPageBg();
+    bg(34, 34, 58); doc.rect(M, yp - 3, CW, 9, 'F');
+    fs(9); fw('bold'); tc(167, 139, 250);
+    doc.text(title, M + 3, yp + 3);
+    return yp + 12;
+  }
+
+  // ── Cover / Report page ──────────────────
+  bg(13, 13, 20); doc.rect(0, 0, 210, 297, 'F');
+
+  // Header bar
+  bg(108, 99, 255); doc.rect(0, 0, 210, 28, 'F');
+  fs(16); fw('bold'); tc(255, 255, 255);
+  doc.text('Iyan AI · Interview Report', W / 2, 11, { align: 'center' });
+  fs(9); fw('normal');
+  doc.text(`${S.projectName}  ·  ${dateStr}`, W / 2, 21, { align: 'center' });
+
+  y = 36;
+
+  // Interviewee card
+  bg(26, 26, 46); doc.roundedRect(M, y, CW, 14, 3, 3, 'F');
+  y += 9;
+  y = text(`Interviewee: ${name}`, M + 6, y, { size: 11, style: 'bold', color: [232,232,240] });
+  y += 5;
+
+  // Sentiment
+  if (S.reportData?.sentiment) {
+    const sc = { positive:[74,222,128], neutral:[251,191,36], negative:[248,113,113] };
+    const col = sc[S.reportData.sentiment] || [200,200,200];
+    y = text(`Sentiment: ${S.reportData.sentiment.toUpperCase()}`, M, y, { size: 10, style: 'bold', color: col });
+    if (S.reportData.sentimentReason) {
+      y = text(S.reportData.sentimentReason, M, y, { size: 9, color: [136,136,170] });
+    }
+    y += 4;
+  }
+
+  // Themes
+  if (S.reportData?.themes?.length) {
+    y = sectionBar('KEY THEMES', y);
+    S.reportData.themes.forEach(t => { y = text(`• ${t}`, M + 4, y, { size: 9 }); });
+    y += 4;
+  }
+
+  // Quotes
+  if (S.reportData?.quotes?.length) {
+    y = sectionBar('NOTABLE QUOTES', y);
+    S.reportData.quotes.forEach(q => {
+      y = text(`"${q}"`, M + 4, y, { size: 9, style: 'italic', color: [196,196,220] });
+      y += 1;
+    });
+    y += 4;
+  }
+
+  // Insights
+  if (S.reportData?.insights?.length) {
+    y = sectionBar('ACTIONABLE INSIGHTS', y);
+    S.reportData.insights.forEach((ins, i) => {
+      y = text(`${i + 1}.  ${ins}`, M + 4, y, { size: 9 });
+      y += 1;
+    });
+    y += 4;
+  }
+
+  // ── Transcript page ──────────────────────
+  y = newPageBg();
+  bg(108, 99, 255); doc.rect(M, y - 2, CW, 9, 'F');
+  fs(11); fw('bold'); tc(255,255,255);
+  doc.text('FULL TRANSCRIPT', M + 4, y + 4);
+  y += 14;
+
+  const realConvo = S.conversation.slice(1);
+  realConvo.forEach(msg => {
+    const isAI = msg.role === 'model';
+    const roleLabel = isAI ? 'IYAN' : 'USER';
+    const roleColor = isAI ? [167,139,250] : [232,232,240];
+    const bgColor   = isAI ? [26,26,46]    : [34,34,58];
+    const txt = msg.parts[0].text;
+
+    if (y > 266) y = newPageBg();
+
+    fs(8); fw('bold'); tc(...roleColor);
+    doc.text(roleLabel, M, y);
+    y += 4;
+
+    const lines = doc.splitTextToSize(txt, CW - 8);
+    const blockH = lines.length * 4.4 + 7;
+    if (y + blockH > 278) y = newPageBg();
+
+    bg(...bgColor); doc.roundedRect(M, y - 2, CW, blockH, 2, 2, 'F');
+    fs(9); fw('normal'); tc(210,210,224);
+    lines.forEach(ln => {
+      doc.text(ln, M + 4, y + 3);
+      y += 4.4;
+    });
+    y += 8;
+  });
+
+  // Footer on every page
+  const total = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= total; p++) {
+    doc.setPage(p);
+    fs(7); fw('normal'); tc(90,90,120);
+    doc.text(`Iyan AI Interview  ·  ${dateStr}  ·  Page ${p} / ${total}`, W / 2, 292, { align: 'center' });
+  }
+
+  doc.save(filename);
+}
+
+// ── New interview ─────────────────────────
+function newInterview() {
+  Object.assign(S, { conversation: [], userMsgCount: 0, reportData: null, isThinking: false });
+  stopVoice();
+  ['project-name', 'interview-goal', 'target-audience', 'custom-questions']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('num-questions').value = '5';
+  showScreen('screen-setup');
+}
+
+// ── Theme toggle ───────────────────────────
+function toggleTheme() {
+  const html = document.documentElement;
+  const isLight = html.getAttribute('data-theme') === 'light';
+  const next = isLight ? 'dark' : 'light';
+  html.setAttribute('data-theme', next);
+  document.getElementById('btn-theme').textContent = next === 'light' ? '☀️' : '🌙';
+  localStorage.setItem('iyan_theme', next);
+}
+
+// ── Font size ──────────────────────────────
+function setFS(size) {
+  const html = document.documentElement;
+  html.classList.remove('fs-large', 'fs-xl');
+  if (size !== 'default') html.classList.add('fs-' + size);
+  ['default','large','xl'].forEach(s =>
+    document.getElementById('fs-' + s).classList.toggle('active', s === size)
+  );
+  localStorage.setItem('iyan_fs', size);
+}
+
+// ── Restore preferences on load ───────────
+(function restorePrefs() {
+  const theme = localStorage.getItem('iyan_theme') || 'dark';
+  if (theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.getElementById('btn-theme').textContent = '☀️';
+  }
+  const fs = localStorage.getItem('iyan_fs') || 'default';
+  if (fs !== 'default') setFS(fs);
+})();
+</script>
+</body>
+</html>

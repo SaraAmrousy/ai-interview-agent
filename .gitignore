@@ -1,0 +1,5 @@
+# API key — never commit the real config
+config.js
+
+# Claude Code local settings
+.claude/settings.local.json
